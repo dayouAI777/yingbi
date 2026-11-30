@@ -1,0 +1,7 @@
+# 构建工具与临时产物
+tools/jdk*/
+tools/android-sdk/
+tools/*.zip
+*.apk
+*.aab
+.DS_Store
