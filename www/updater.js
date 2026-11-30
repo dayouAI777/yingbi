@@ -13,7 +13,7 @@
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 7, name: '1.4.1' };
+  const LOCAL_VERSION = { code: 8, name: '1.4.2' };
 
   const REMOTE_SOURCES = [
     'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
@@ -38,6 +38,7 @@
     modal: $('updateModal'),
     title: $('updateTitle'),
     ver: $('updateVer'),
+    from: $('updateFrom'),
     date: $('updateDate'),
     changelog: $('updateChangelog'),
     later: $('updateLater'),
@@ -98,6 +99,7 @@
   function showModal(data) {
     latest = data;
     if (ui.ver) ui.ver.textContent = 'v' + data.versionName;
+    if (ui.from) ui.from.textContent = '当前 v' + LOCAL_VERSION.name + '  →  最新 v' + data.versionName;
     if (ui.date) ui.date.textContent = data.publishTime || '';
     if (ui.changelog) {
       ui.changelog.innerHTML = '';

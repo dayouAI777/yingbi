@@ -1,5 +1,5 @@
 /* 简易离线缓存：安装时缓存全部资源，后续优先走缓存 */
-const CACHE = 'coinflip-v8';
+const CACHE = 'coinflip-v9';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './updater.js', './version.json',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
