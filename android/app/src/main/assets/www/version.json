@@ -1,0 +1,15 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "publishTime": "2026-11-30",
+  "mandatory": false,
+  "changelog": [
+    "首个版本：8 种内置硬币样式",
+    "支持连抛次数与每次枚数设置",
+    "投币记录、正反统计与一键重置",
+    "离线可用，含音效与震动反馈"
+  ],
+  "apkUrl": "https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk",
+  "releasePage": "https://github.com/dayouAI777/yingbi/releases/latest",
+  "checkUrl": "https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json"
+}

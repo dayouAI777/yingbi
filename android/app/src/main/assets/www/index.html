@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>抛硬币 · Coin Flip</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo">◉</span>
+        <div class="brand-text">
+          <h1>抛硬币</h1>
+          <p>COIN FLIP</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="updateBtn" class="icon-btn" type="button" aria-label="检查更新" title="检查更新">↻</button>
+        <button id="soundToggle" class="icon-btn" type="button" aria-label="音效开关" title="音效开关">
+          <span id="soundIcon">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 硬币样式选择 -->
+    <section class="panel picker">
+      <div class="panel-head">
+        <h2>选择硬币</h2>
+        <span class="panel-hint" id="coinNameHint">人民币 · 壹元</span>
+      </div>
+      <div id="coinList" class="coin-list"></div>
+    </section>
+
+    <!-- 舞台 -->
+    <section class="stage" id="stage">
+      <div class="stage-grid"></div>
+      <div class="stage-glow"></div>
+      <div class="coin-stage" id="coinStage"></div>
+      <div class="result-banner" id="resultBanner" aria-live="polite"></div>
+    </section>
+
+    <!-- 统计 -->
+    <section class="stats">
+      <div class="stat stat-head">
+        <span class="stat-num" id="headCount">0</span>
+        <span class="stat-label">正面</span>
+      </div>
+      <div class="stat stat-tail">
+        <span class="stat-num" id="tailCount">0</span>
+        <span class="stat-label">反面</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" id="rateValue">0%</span>
+        <span class="stat-label">正面率</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" id="totalValue">0</span>
+        <span class="stat-label">总次数</span>
+      </div>
+    </section>
+
+    <!-- 控制区 -->
+    <section class="panel controls">
+      <div class="control-row">
+        <div class="control-label">
+          <span class="control-title">连抛次数</span>
+          <span class="control-sub">一次点击抛几轮</span>
+        </div>
+        <div class="stepper" id="roundStepper">
+          <button type="button" data-step="round" data-dir="-1" aria-label="减少">−</button>
+          <span class="stepper-value" id="roundValue">1</span>
+          <button type="button" data-step="round" data-dir="1" aria-label="增加">+</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <div class="control-label">
+          <span class="control-title">每次枚数</span>
+          <span class="control-sub">每轮同时抛几枚</span>
+        </div>
+        <div class="stepper" id="coinStepper">
+          <button type="button" data-step="coin" data-dir="-1" aria-label="减少">−</button>
+          <span class="stepper-value" id="coinValue">1</span>
+          <button type="button" data-step="coin" data-dir="1" aria-label="增加">+</button>
+        </div>
+      </div>
+
+      <button id="flipBtn" class="flip-btn" type="button">
+        <span class="flip-btn-icon">◉</span>
+        <span class="flip-btn-text">抛 硬 币</span>
+      </button>
+      <button id="resetBtn" class="reset-btn" type="button">重置记录</button>
+    </section>
+
+    <!-- 投币记录 -->
+    <section class="panel history">
+      <div class="panel-head">
+        <h2>投币记录</h2>
+        <span class="panel-hint" id="historyCount">共 0 条</span>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="history-empty">还没有记录，抛一次试试吧 🪙</div>
+      </div>
+    </section>
+
+    <footer class="footer">v<span id="versionLabel">1.0.0</span> · Made for fun · 离线可用</footer>
+  </div>
+
+  <!-- 升级弹窗 -->
+  <div class="modal-mask" id="updateModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <div class="modal-icon">🪙</div>
+      <h3 id="updateTitle">发现新版本</h3>
+      <div class="modal-version"><span id="updateVer">v1.1.0</span><span id="updateDate"></span></div>
+      <div class="modal-changelog" id="updateChangelog"></div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn ghost" id="updateLater">稍后再说</button>
+        <button type="button" class="modal-btn primary" id="updateNow">下载更新</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="updater.js"></script>
+</body>
+</html>
