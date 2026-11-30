@@ -12,3 +12,14 @@ android/build/
 android/app/build/
 android/local.properties
 android/captures/
+
+# 发版过程产生的临时响应文件（勿提交）
+rel.json
+att.json
+att2.json
+atts.json
+atts_*.json
+created*.json
+asset*.json
+latest*.json
+del_ids.txt
