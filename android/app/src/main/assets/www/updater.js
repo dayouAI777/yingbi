@@ -1,21 +1,25 @@
-/* ============ 版本升级系统（稳健版）============
+/* ============ 版本升级系统（v2 稳健版）============
  * 检查线上 version.json，若版本更新则弹窗提示。
- * 源（依次回退）：
- *   1. fastly.jsdelivr.net CDN（国内可达，主源）
- *   2. raw.githubusercontent.com（GitHub 官方源）
- *   3. 本地随包 version.json（离线兜底）
- * 注意：Android WebView 需在 MainActivity 中开启
- *   setAllowUniversalAccessFromFileURLs(true) 才能从 file:// 发起跨域请求。
+ *
+ * 设计要点（修 1.2.0 更新失效问题）：
+ *   1. 多源并行拉取，全部返回后取 versionCode 最大的那份。
+ *      —— 旧版是"第一个成功即返回"，一旦命中 CDN 旧缓存就误判"已是最新"；
+ *         1.3.1 起改为取最大值，单个源缓存落后不再影响判断。
+ *   2. 不再使用 jsDelivr 的 @main 形式：实测该路径缓存可长期卡在旧版本，
+ *      purge 也无法刷新；改用不带 @main 的默认分支路径（实测取到最新）。
+ *   3. 所有远程源都失败时明确提示"无法连接"，不会把随包旧清单当成最新版。
  * ==================================== */
 (function () {
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 4, name: '1.3.0' };
+  const LOCAL_VERSION = { code: 5, name: '1.3.1' };
 
   const REMOTE_SOURCES = [
-    'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi@main/version.json',
+    'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
+    'https://cdn.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
     'https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json',
+    'https://raw.gitmirror.com/dayouAI777/yingbi/main/version.json',
   ];
   const LOCAL_URL = './version.json';
   const SKIP_KEY = 'coinflip_skip_version';
@@ -40,7 +44,7 @@
   }
 
   // 拉取单个清单（带超时）
-  async function fetchManifest(url, timeout = 4000) {
+  async function fetchManifest(url, timeout = 5000) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
@@ -58,16 +62,20 @@
     }
   }
 
-  // 依次尝试所有源，任一成功即返回
-  async function getLatest() {
-    let lastErr = null;
-    for (const url of REMOTE_SOURCES) {
-      try { return await fetchManifest(url); }
-      catch (e) { lastErr = e; }
-    }
-    // 远程都失败时读随包清单（离线兜底；仅在版本更高时才提示）
-    try { return await fetchManifest(LOCAL_URL, 2000); }
-    catch (e) { return null; }
+  // 并行拉所有源，取 versionCode 最大的一份
+  async function getBestManifest() {
+    const settled = await Promise.allSettled(
+      REMOTE_SOURCES.map(url => fetchManifest(url))
+    );
+    let best = null;
+    let anyRemoteOk = false;
+    settled.forEach(r => {
+      if (r.status === 'fulfilled' && r.value) {
+        anyRemoteOk = true;
+        if (!best || r.value.versionCode > best.versionCode) best = r.value;
+      }
+    });
+    return { data: best, anyRemoteOk };
   }
 
   function isNewer(remote) {
@@ -100,14 +108,15 @@
       ui.updateBtn.classList.add('spinning');
       ui.updateBtn.disabled = true;
     }
-    const data = await getLatest();
+    const { data, anyRemoteOk } = await getBestManifest();
     if (ui.updateBtn) {
       ui.updateBtn.classList.remove('spinning');
       ui.updateBtn.disabled = false;
     }
 
-    if (!data) {
-      if (manual) alert('当前无法连接更新服务器，请检查网络后重试。\n当前版本 v' + LOCAL_VERSION.name);
+    // 远程全部失败：明确说连不上，绝不谎称"已是最新"
+    if (!anyRemoteOk || !data) {
+      if (manual) alert('无法连接更新服务器，请检查网络后重试。\n当前版本 v' + LOCAL_VERSION.name);
       return;
     }
 
