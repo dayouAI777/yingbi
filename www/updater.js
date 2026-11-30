@@ -13,19 +13,29 @@
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 8, name: '1.4.2' };
+  const LOCAL_VERSION = { code: 9, name: '1.5.0' };
 
+  /* v1.5.0：更新源迁到 Gitee。
+   * 原因：GitHub 在国内直连不稳、jsDelivr 缓存又经常卡旧版本，
+   * 导致"检查更新"屡次误报已是最新。Gitee 国内直连稳定且 raw 可匿名读取。
+   * 策略：Gitee 两个分支名都试（兼容 master/main）+ GitHub 多源兜底，
+   *       仍按"取 versionCode 最大"判定，单个源缓存滞后不影响结果。
+   */
   const REMOTE_SOURCES = [
+    'https://gitee.com/dayouAI777/toss-a-coin/raw/master/version.json',
+    'https://gitee.com/dayouAI777/toss-a-coin/raw/main/version.json',
+    'https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json',
     'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
     'https://cdn.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
-    'https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json',
     'https://raw.gitmirror.com/dayouAI777/yingbi/main/version.json',
   ];
   const LOCAL_URL = './version.json';
   const SKIP_KEY = 'coinflip_skip_version';
 
   // APK 下载地址（按顺序尝试，某个源不通自动换下一个）
+  // {VER} 会被替换成目标版本号，用于拼 Gitee 对应 tag 的资产地址
   const APK_MIRRORS = [
+    'https://gitee.com/dayouAI777/toss-a-coin/releases/download/v{VER}/coinflip.apk',
     'https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
     'https://gh-proxy.com/https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
     'https://ghproxy.net/https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
@@ -171,11 +181,17 @@
     showModal(data);
   }
 
-  // 组装 APK 下载地址列表：优先清单里的 apkUrl，再补镜像（某个源不通会自动换下一个）
+  // 组装 APK 下载地址列表：优先清单里的 apkUrl，再补 Gitee/GitHub 各源
+  //（某个源不通，原生下载层会自动换下一个）
   function apkUrls() {
     const list = [];
+    const ver = latest ? String(latest.versionName || '') : '';
     if (latest && latest.apkUrl) list.push(latest.apkUrl);
-    APK_MIRRORS.forEach(u => { if (list.indexOf(u) < 0) list.push(u); });
+    APK_MIRRORS.forEach(tpl => {
+      const u = ver ? tpl.replace(/\{VER\}/g, ver) : '';
+      if (u && u.indexOf('{VER}') < 0 && list.indexOf(u) < 0) list.push(u);
+    });
+    if (!list.length) list.push('https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk');
     return list;
   }
 
