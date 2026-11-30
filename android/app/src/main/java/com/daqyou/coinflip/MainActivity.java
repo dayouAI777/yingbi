@@ -32,6 +32,12 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);       // localStorage 需要
         ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(true);
+        // 关键：允许 file:// 页面发起跨域请求（版本检查 fetch 线上清单需要）
+        try {
+            java.lang.reflect.Method m = WebSettings.class.getMethod(
+                "setAllowUniversalAccessFromFileURLs", boolean.class);
+            m.invoke(ws, true);
+        } catch (Exception ignored) {}
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setUserAgentString(ws.getUserAgentString() + " CoinFlipAndroid/1.0");

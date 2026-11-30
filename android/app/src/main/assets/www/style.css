@@ -121,10 +121,12 @@ body {
   width: 54px; height: 54px;
   border-radius: 50%;
   display: grid; place-items: center;
-  font-size: 12px; font-weight: 800;
+  overflow: hidden;
+  background: radial-gradient(circle at 32% 26%, #fff6cf 0%, #e0a020 76%, #8a5a06 100%);
   box-shadow: inset 0 0 0 2px rgba(255,255,255,0.28), 0 6px 14px rgba(0,0,0,0.4);
   transition: transform 0.22s, box-shadow 0.22s;
 }
+.coin-option .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .coin-option span.label { font-size: 11px; white-space: nowrap; }
 .coin-option.active { color: var(--gold); }
 .coin-option.active .mini {
@@ -192,14 +194,12 @@ body {
   box-shadow: inset 0 0 0 3px rgba(255,255,255,0.28), inset 0 -6px 12px rgba(0,0,0,0.22), 0 8px 18px rgba(0,0,0,0.45);
 }
 .flip-coin .face.back { transform: rotateY(180deg); }
-.flip-coin .face .sym { font-size: 34px; line-height: 1; }
-.flip-coin .face .num { font-size: 26px; }
-.flip-coin .face .cap {
-  position: absolute; bottom: 15%;
-  font-size: 9px; letter-spacing: 1px; opacity: 0.75;
+.flip-coin .face img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }
-.flip-coin.small .sym { font-size: 26px; }
-.flip-coin.small .num { font-size: 20px; }
 
 .shadow-dot {
   position: absolute; bottom: 46px; left: 50%;
@@ -241,7 +241,7 @@ body {
 
 /* ============ 统计 ============ */
 .stats {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
 }
 .stat {
   background: var(--card);

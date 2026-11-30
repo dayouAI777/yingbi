@@ -39,7 +39,7 @@ fi
 
 APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 if [ -f "$APK" ]; then
-  OUT="$ROOT/投硬币_v1.0.0.apk"
+  OUT="$ROOT/投硬币_v1.1.0.apk"
   cp "$APK" "$OUT"
   echo "APK 已生成: $OUT ($(du -h "$OUT" | cut -f1))"
 else

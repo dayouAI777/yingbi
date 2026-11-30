@@ -1,13 +1,13 @@
-/* ============ 硬币样式库（8 种）============ */
+/* ============ 硬币样式库（4 种真实硬币照片）============ */
 const COINS = [
-  { id: 'cny',  name: '人民币壹元', short: '壹元', sym: '¥',  num: '1',  cap: '中国人民银行', theme: 'gold',   obv: '¥', rev: '1' },
-  { id: 'usd',  name: '美元壹元',   short: '美元', sym: '$',  num: '1',  cap: 'ONE DOLLAR',   theme: 'silver', obv: '$', rev: '1' },
-  { id: 'eur',  name: '欧元壹元',   short: '欧元', sym: '€',  num: '1',  cap: 'EURO',          theme: 'gold',   obv: '€', rev: '1' },
-  { id: 'gbp',  name: '英镑壹镑',   short: '英镑', sym: '£',  num: '1',  cap: 'ONE POUND',     theme: 'gold',   obv: '£', rev: '1' },
-  { id: 'jpy',  name: '日元壹元',   short: '日元', sym: '¥',  num: '1',  cap: '日本银行',       theme: 'silver', obv: '¥', rev: '1' },
-  { id: 'btc',  name: '比特币',     short: '比特币', sym: '₿', num: '₿',  cap: 'BITCOIN',      theme: 'gold',   obv: '₿', rev: '₿' },
-  { id: 'laugh',name: '幸运金币',   short: '幸运', sym: '★',  num: '☆',  cap: 'LUCKY COIN',    theme: 'gold',   obv: '★', rev: '☆' },
-  { id: 'krw',  name: '韩元百元',   short: '韩元', sym: '₩',  num: '100',cap: '한국은행',      theme: 'copper', obv: '₩', rev: '100' },
+  { id: 'cny', name: '袁大头·壹圆', short: '壹圆',
+    front: 'coins/cny_front.png', back: 'coins/cny_back.png', theme: 'silver' },
+  { id: 'usd', name: '美元·壹元', short: '美元',
+    front: 'coins/usd_front.png', back: 'coins/usd_back.png', theme: 'silver' },
+  { id: 'eur', name: '欧元·壹元', short: '欧元',
+    front: 'coins/eur_front.png', back: 'coins/eur_back.png', theme: 'gold' },
+  { id: 'gbp', name: '英镑·壹镑', short: '英镑',
+    front: 'coins/gbp_front.png', back: 'coins/gbp_back.png', theme: 'gold' },
 ];
 
 /* ============ 状态 ============ */
@@ -46,7 +46,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   coinList: $('coinList'), coinNameHint: $('coinNameHint'),
   coinStage: $('coinStage'), resultBanner: $('resultBanner'),
-  headCount: $('headCount'), tailCount: $('tailCount'), rateValue: $('rateValue'), totalValue: $('totalValue'),
+  headCount: $('headCount'), tailCount: $('tailCount'),
   roundValue: $('roundValue'), coinValue: $('coinValue'),
   flipBtn: $('flipBtn'), resetBtn: $('resetBtn'),
   historyList: $('historyList'), historyCount: $('historyCount'),
@@ -62,7 +62,7 @@ function renderCoinPicker() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'coin-option' + (c.id === state.coinId ? ' active' : '');
-    btn.innerHTML = `<span class="mini ${c.theme}">${c.sym}</span><span class="label">${c.short}</span>`;
+    btn.innerHTML = `<span class="mini"><img src="${c.front}" alt="${c.name}" /></span><span class="label">${c.short}</span>`;
     btn.addEventListener('click', () => {
       state.coinId = c.id;
       saveState();
@@ -81,8 +81,8 @@ function buildCoinEl(coin, small) {
   const wrap = document.createElement('div');
   wrap.className = 'flip-coin' + (small ? ' small' : '');
   wrap.innerHTML = `
-    <div class="face front ${coin.theme}"><span class="sym">${coin.obv}</span><span class="cap">${coin.cap}</span></div>
-    <div class="face back ${coin.theme}"><span class="num">${coin.rev}</span><span class="cap">${coin.cap}</span></div>
+    <div class="face front"><img src="${coin.front}" alt="正面" /></div>
+    <div class="face back"><img src="${coin.back}" alt="反面" /></div>
   `;
   return wrap;
 }
@@ -97,11 +97,9 @@ function showIdleCoins() {
 
 /* ============ 数字/统计渲染 ============ */
 function renderStats() {
-  const total = state.heads + state.tails;
+  // 只记录正反面次数，不做概率统计
   el.headCount.textContent = state.heads;
   el.tailCount.textContent = state.tails;
-  el.totalValue.textContent = total;
-  el.rateValue.textContent = total ? Math.round(state.heads / total * 100) + '%' : '0%';
 }
 function renderStepper() {
   el.roundValue.textContent = state.rounds;

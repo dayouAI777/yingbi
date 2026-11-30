@@ -1,4 +1,3 @@
-# 构建工具与临时产物
 tools/jdk*/
 tools/android-sdk/
 tools/gradle-*/
@@ -7,8 +6,7 @@ tools/debug.keystore
 *.apk
 *.aab
 .DS_Store
-
-# Android 构建中间产物
+_coincand/
 android/.gradle/
 android/build/
 android/app/build/

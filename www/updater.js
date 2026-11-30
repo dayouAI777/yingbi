@@ -1,19 +1,22 @@
-/* ============ 版本升级系统 ============
- * 逻辑：
- * 1. 本地版本写死在 LOCAL_VERSION（打包时与 version.json 保持一致）
- * 2. 启动后与"在线版本清单"对比，若线上 versionCode 更大则弹窗提示
- * 3. 在线清单地址优先级：本地 www/version.json（离线/PWA） → GitHub Raw（在线）
- *    - 先读本地清单，可立即拿到版本号；再尝试联网刷新，保证拿到最新
- * 4. "下载更新"跳转 Releases 页面（APK 附件），由浏览器/系统下载安装
+/* ============ 版本升级系统（稳健版）============
+ * 检查线上 version.json，若版本更新则弹窗提示。
+ * 源（依次回退）：
+ *   1. fastly.jsdelivr.net CDN（国内可达，主源）
+ *   2. raw.githubusercontent.com（GitHub 官方源）
+ *   3. 本地随包 version.json（离线兜底）
+ * 注意：Android WebView 需在 MainActivity 中开启
+ *   setAllowUniversalAccessFromFileURLs(true) 才能从 file:// 发起跨域请求。
  * ==================================== */
 (function () {
   'use strict';
 
-  // 本地版本（每次升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 1, name: '1.0.0' };
+  // 本地版本（升级时同步修改这里 + version.json）
+  const LOCAL_VERSION = { code: 2, name: '1.1.0' };
 
-  // 在线清单：优先 GitHub Raw，失败则回退到本地随包清单
-  const REMOTE_URL = 'https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json';
+  const REMOTE_SOURCES = [
+    'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi@main/version.json',
+    'https://raw.githubusercontent.com/dayouAI777/yingbi/main/version.json',
+  ];
   const LOCAL_URL = './version.json';
   const SKIP_KEY = 'coinflip_skip_version';
 
@@ -30,18 +33,20 @@
     now: $('updateNow'),
   };
 
-  let latest = null; // 最近一次拿到的线上清单
+  let latest = null;
 
   function versionLabel() {
     if (ui.versionLabel) ui.versionLabel.textContent = LOCAL_VERSION.name;
   }
 
-  // 拉取单个清单（带超时，避免离线时卡住）
-  async function fetchManifest(url, timeout = 5000) {
+  // 拉取单个清单（带超时）
+  async function fetchManifest(url, timeout = 4000) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
-      const res = await fetch(url + '?t=' + Date.now(), { signal: ctrl.signal, cache: 'no-store' });
+      const res = await fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), {
+        signal: ctrl.signal, cache: 'no-store',
+      });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (typeof data.versionCode !== 'number' || typeof data.versionName !== 'string') {
@@ -53,13 +58,16 @@
     }
   }
 
-  // 获取最新版本清单：远程优先，失败回退本地
+  // 依次尝试所有源，任一成功即返回
   async function getLatest() {
-    try { return await fetchManifest(REMOTE_URL); }
-    catch (e) {
-      try { return await fetchManifest(LOCAL_URL); }
-      catch (e2) { return null; }
+    let lastErr = null;
+    for (const url of REMOTE_SOURCES) {
+      try { return await fetchManifest(url); }
+      catch (e) { lastErr = e; }
     }
+    // 远程都失败时读随包清单（离线兜底；仅在版本更高时才提示）
+    try { return await fetchManifest(LOCAL_URL, 2000); }
+    catch (e) { return null; }
   }
 
   function isNewer(remote) {
@@ -71,19 +79,21 @@
 
   function showModal(data) {
     latest = data;
-    ui.ver.textContent = 'v' + data.versionName;
-    ui.date.textContent = data.publishTime || '';
-    ui.changelog.innerHTML = '';
-    (data.changelog || []).forEach(line => {
-      const d = document.createElement('div');
-      d.textContent = line;
-      ui.changelog.appendChild(d);
-    });
-    ui.title.textContent = data.mandatory ? '必须更新' : '发现新版本';
-    ui.modal.hidden = false;
+    if (ui.ver) ui.ver.textContent = 'v' + data.versionName;
+    if (ui.date) ui.date.textContent = data.publishTime || '';
+    if (ui.changelog) {
+      ui.changelog.innerHTML = '';
+      (Array.isArray(data.changelog) ? data.changelog : []).forEach(line => {
+        const d = document.createElement('div');
+        d.textContent = line;
+        ui.changelog.appendChild(d);
+      });
+    }
+    if (ui.title) ui.title.textContent = data.mandatory ? '必须更新' : '发现新版本';
+    if (ui.modal) ui.modal.hidden = false;
   }
 
-  function closeModal() { ui.modal.hidden = true; }
+  function closeModal() { if (ui.modal) ui.modal.hidden = true; }
 
   async function checkUpdate(manual = false) {
     if (ui.updateBtn) {
@@ -97,7 +107,7 @@
     }
 
     if (!data) {
-      if (manual) alert('检查失败，请确认网络后重试。当前版本 v' + LOCAL_VERSION.name);
+      if (manual) alert('当前无法连接更新服务器，请检查网络后重试。\n当前版本 v' + LOCAL_VERSION.name);
       return;
     }
 
@@ -106,7 +116,7 @@
       return;
     }
 
-    // 跳过逻辑：用户点"稍后"后记住该版本，不再自动弹（手动点击仍弹）
+    // 跳过逻辑：点"稍后"记住该版本，不再自动弹（手动检查仍弹）
     let skip = '';
     try { skip = localStorage.getItem(SKIP_KEY) || ''; } catch (e) {}
     if (!manual && skip === String(data.versionCode)) return;
@@ -114,7 +124,7 @@
     showModal(data);
   }
 
-  // 事件绑定
+  // 事件绑定（全部做空值保护，避免元素缺失导致脚本报错）
   if (ui.updateBtn) ui.updateBtn.addEventListener('click', () => checkUpdate(true));
   if (ui.later) ui.later.addEventListener('click', () => {
     if (latest) {
@@ -126,16 +136,15 @@
     const url = (latest && (latest.apkUrl || latest.releasePage)) ||
       'https://github.com/dayouAI777/yingbi/releases/latest';
     closeModal();
-    window.open(url, '_blank', 'noopener');
+    try { window.open(url, '_blank'); } catch (e) { location.href = url; }
   });
   if (ui.modal) ui.modal.addEventListener('click', e => {
     if (e.target === ui.modal) closeModal();
   });
 
-  // 初始化：显示版本号 + 启动后延迟自动检查一次
+  // 初始化：显示版本 + 延迟 2 秒自动检查一次
   versionLabel();
-  setTimeout(() => checkUpdate(false), 1500);
+  setTimeout(() => checkUpdate(false), 2000);
 
-  // 暴露给外部调用
   window.CoinFlipUpdater = { check: checkUpdate, localVersion: LOCAL_VERSION };
 })();
