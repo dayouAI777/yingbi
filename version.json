@@ -1,12 +1,14 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
+  "versionCode": 4,
+  "versionName": "1.3.0",
   "publishTime": "2026-11-30",
   "mandatory": false,
   "changelog": [
-    "人民币硬币换成 2019 版第五套壹元（菊花一元）真实照片",
-    "硬币名称同步修正为「人民币·壹元（2019版）」",
-    "其余功能不变：4 种真实硬币、正反面次数统计、连抛设置"
+    "新增刮刮乐：抛完后亲手刮开涂层揭晓答案（可开关）",
+    "修复投掷没声音：修复安卓 WebView 音频未解锁问题",
+    "修复硬币选择框硬币缺角、更新图标不显示",
+    "优化手机布局，抛硬币按钮移到次数设置上方",
+    "重置记录时连抛次数、每次枚数一起恢复默认"
   ],
   "apkUrl": "https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk",
   "releasePage": "https://github.com/dayouAI777/yingbi/releases/latest",
