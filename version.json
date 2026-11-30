@@ -11,5 +11,5 @@
   ],
   "apkUrl": "https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk",
   "releasePage": "https://github.com/dayouAI777/yingbi/releases/latest",
-  "checkUrl": "https://fastly.jsdelivr.net/gh/dayouAI777/yingbi@main/version.json"
+  "checkUrl": "https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json"
 }
