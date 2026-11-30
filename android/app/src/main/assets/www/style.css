@@ -474,6 +474,32 @@ body {
   max-height: 200px; overflow-y: auto;
 }
 .modal-changelog div::before { content: '• '; color: var(--gold); font-weight: 800; }
+/* 更新下载进度 */
+.update-progress { margin-top: 14px; }
+.update-progress[hidden] { display: none; }
+.progress-track {
+  height: 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%; width: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ffdc7a, #f5b83c);
+  transition: width 0.25s ease;
+}
+.progress-fill.indeterminate { animation: indetSlide 1.1s ease-in-out infinite; }
+@keyframes indetSlide {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+.progress-text {
+  margin-top: 8px;
+  font-size: 11.5px; line-height: 1.55; text-align: center;
+  color: var(--muted);
+}
+
 .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
 .modal-btn {
   flex: 1; height: 44px; border-radius: 12px; font-size: 14px; font-weight: 700;
@@ -486,6 +512,13 @@ body {
   color: #3a2600; border: none;
   box-shadow: 0 8px 20px rgba(245,184,60,0.3);
 }
+/* 下载中的禁用态：明确"点不动" */
+.modal-btn:disabled { cursor: default; }
+.modal-btn.primary:disabled {
+  filter: grayscale(0.35) brightness(0.82);
+  box-shadow: none;
+}
+.modal-btn.ghost:disabled { opacity: 0.45; }
 
 /* ============ 自定义硬币弹窗 ============ */
 .custom-card {

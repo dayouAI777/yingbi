@@ -10,8 +10,8 @@ android {
         applicationId "com.daqyou.coinflip"
         minSdk 21
         targetSdk 34
-        versionCode 6
-        versionName "1.4.0"
+        versionCode 7
+        versionName "1.4.1"
     }
 
     // 使用项目自带的 debug 签名，避免写入用户主目录的 .android（沙箱/权限问题）

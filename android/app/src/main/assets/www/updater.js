@@ -13,7 +13,7 @@
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 6, name: '1.4.0' };
+  const LOCAL_VERSION = { code: 7, name: '1.4.1' };
 
   const REMOTE_SOURCES = [
     'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
@@ -23,6 +23,13 @@
   ];
   const LOCAL_URL = './version.json';
   const SKIP_KEY = 'coinflip_skip_version';
+
+  // APK 下载地址（按顺序尝试，某个源不通自动换下一个）
+  const APK_MIRRORS = [
+    'https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
+    'https://gh-proxy.com/https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
+    'https://ghproxy.net/https://github.com/dayouAI777/yingbi/releases/latest/download/coinflip.apk',
+  ];
 
   const $ = id => document.getElementById(id);
   const ui = {
@@ -35,6 +42,9 @@
     changelog: $('updateChangelog'),
     later: $('updateLater'),
     now: $('updateNow'),
+    progress: $('updateProgress'),
+    progressFill: $('progressFill'),
+    progressText: $('progressText'),
   };
 
   let latest = null;
@@ -98,10 +108,29 @@
       });
     }
     if (ui.title) ui.title.textContent = data.mandatory ? '必须更新' : '发现新版本';
+    resetUpdateUI();
     if (ui.modal) ui.modal.hidden = false;
   }
 
   function closeModal() { if (ui.modal) ui.modal.hidden = true; }
+
+  /* ===== 下载进度 UI ===== */
+  function setProgress(show, text, pct, indeterminate) {
+    if (!ui.progress) return;
+    ui.progress.hidden = !show;
+    if (!show) return;
+    if (ui.progressFill) {
+      ui.progressFill.classList.toggle('indeterminate', !!indeterminate);
+      ui.progressFill.style.width = indeterminate ? '35%' : (pct >= 0 ? pct : 0) + '%';
+    }
+    if (ui.progressText) ui.progressText.textContent = text || '';
+  }
+
+  function resetUpdateUI() {
+    if (ui.now) { ui.now.disabled = false; ui.now.textContent = '立即更新'; }
+    if (ui.later) ui.later.disabled = false;
+    setProgress(false, '', 0, false);
+  }
 
   // 优先用页面内轻提示：安卓 WebView 的系统 alert 在个别 ROM 上不弹，
   // 会让"检查更新"看起来毫无反应（表现为"更新按钮不好使"）。
@@ -140,6 +169,66 @@
     showModal(data);
   }
 
+  // 组装 APK 下载地址列表：优先清单里的 apkUrl，再补镜像（某个源不通会自动换下一个）
+  function apkUrls() {
+    const list = [];
+    if (latest && latest.apkUrl) list.push(latest.apkUrl);
+    APK_MIRRORS.forEach(u => { if (list.indexOf(u) < 0) list.push(u); });
+    return list;
+  }
+
+  /** 点"立即更新"：App 内直接下载并安装，不再跳浏览器 */
+  function startUpdate() {
+    const bridge = window.CoinFlipApp;
+    const urls = apkUrls();
+
+    if (bridge && typeof bridge.downloadAndInstall === 'function') {
+      if (ui.now) { ui.now.disabled = true; ui.now.textContent = '下载中…'; }
+      if (ui.later) ui.later.disabled = true;
+      setProgress(true, '正在连接下载服务器…', 0, true);
+      try {
+        bridge.downloadAndInstall(urls.join('|'), latest ? latest.versionName : '');
+      } catch (e) {
+        resetUpdateUI();
+        setProgress(true, '启动下载失败：' + e, 0, false);
+      }
+      return;
+    }
+
+    // 浏览器环境（单文件网页版直接用浏览器打开）：只能交给浏览器下载
+    const url = urls[0];
+    try { window.open(url, '_blank'); } catch (e) { location.href = url; }
+  }
+
+  /* 原生层进度回调：__apkProgress(state, downloadedBytes, totalBytes, message) */
+  window.__apkProgress = function (state, got, total, msg) {
+    got = Number(got) || 0;
+    total = Number(total) || 0;
+    const mb = n => (n / 1048576).toFixed(1);
+
+    if (state === 'downloading' || state === 'start') {
+      const pct = total > 0 ? Math.min(100, Math.floor(got * 100 / total)) : -1;
+      const tip = pct >= 0
+        ? '正在下载安装包 ' + pct + '%（' + mb(got) + ' / ' + mb(total) + ' MB）'
+        : '正在下载安装包 ' + mb(got) + ' MB';
+      if (ui.now) ui.now.textContent = pct >= 0 ? pct + '%' : '下载中…';
+      setProgress(true, tip, pct, pct < 0);
+    } else if (state === 'done' || state === 'installing') {
+      if (ui.now) ui.now.textContent = '正在安装…';
+      setProgress(true, '下载完成，正在打开安装程序…', 100, false);
+    } else if (state === 'need_permission') {
+      if (ui.now) { ui.now.disabled = false; ui.now.textContent = '继续安装'; }
+      if (ui.later) ui.later.disabled = false;
+      setProgress(true, '请允许「安装未知应用」，授权后返回 App 会自动继续安装', 100, false);
+    } else if (state === 'busy') {
+      setProgress(true, '正在下载中，请稍候…', 0, true);
+    } else if (state === 'error') {
+      resetUpdateUI();
+      if (ui.now) ui.now.textContent = '重新下载';
+      setProgress(true, '下载失败：' + (msg || '网络异常') + '，可换个网络后点「重新下载」', 0, false);
+    }
+  };
+
   // 事件绑定（全部做空值保护，避免元素缺失导致脚本报错）
   if (ui.updateBtn) ui.updateBtn.addEventListener('click', () => checkUpdate(true));
   if (ui.later) ui.later.addEventListener('click', () => {
@@ -148,12 +237,7 @@
     }
     closeModal();
   });
-  if (ui.now) ui.now.addEventListener('click', () => {
-    const url = (latest && (latest.apkUrl || latest.releasePage)) ||
-      'https://github.com/dayouAI777/yingbi/releases/latest';
-    closeModal();
-    try { window.open(url, '_blank'); } catch (e) { location.href = url; }
-  });
+  if (ui.now) ui.now.addEventListener('click', startUpdate);
   if (ui.modal) ui.modal.addEventListener('click', e => {
     if (e.target === ui.modal) closeModal();
   });
