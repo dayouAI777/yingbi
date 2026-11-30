@@ -11,7 +11,7 @@
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 2, name: '1.1.0' };
+  const LOCAL_VERSION = { code: 3, name: '1.2.0' };
 
   const REMOTE_SOURCES = [
     'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi@main/version.json',

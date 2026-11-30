@@ -1,6 +1,6 @@
 /* ============ 硬币样式库（4 种真实硬币照片）============ */
 const COINS = [
-  { id: 'cny', name: '袁大头·壹圆', short: '壹圆',
+  { id: 'cny', name: '人民币·壹元（2019版）', short: '壹元',
     front: 'coins/cny_front.png', back: 'coins/cny_back.png', theme: 'silver' },
   { id: 'usd', name: '美元·壹元', short: '美元',
     front: 'coins/usd_front.png', back: 'coins/usd_back.png', theme: 'silver' },
