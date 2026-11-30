@@ -123,12 +123,61 @@
     <footer class="footer">v<span id="versionLabel">1.0.0</span> · Made for fun · 离线可用</footer>
   </div>
 
+  <!-- 自定义硬币：上传正反面、取景、缩放 -->
+  <div class="modal-mask" id="customModal" hidden>
+    <div class="modal-card custom-card" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+      <h3 id="customTitle">自定义硬币</h3>
+      <p class="custom-tip">分别上传正反面照片，拖动图片调整位置，滑动调整大小</p>
+
+      <div class="crop-row">
+        <div class="crop-col">
+          <div class="crop-box" id="cropFront">
+            <img class="crop-img" id="cropFrontImg" alt="" hidden />
+            <div class="crop-empty" id="cropFrontEmpty">
+              <span class="crop-plus">+</span>
+              <span class="crop-word">正面</span>
+            </div>
+          </div>
+          <div class="crop-tools">
+            <button type="button" class="crop-btn" id="pickFront">选图</button>
+            <button type="button" class="crop-btn ghost" id="clearFront">清空</button>
+          </div>
+          <input type="range" class="crop-range" id="zoomFront" min="1" max="4" step="0.01" value="1" disabled />
+          <input type="file" id="fileFront" accept="image/*" hidden />
+        </div>
+
+        <div class="crop-col">
+          <div class="crop-box" id="cropBack">
+            <img class="crop-img" id="cropBackImg" alt="" hidden />
+            <div class="crop-empty" id="cropBackEmpty">
+              <span class="crop-plus">+</span>
+              <span class="crop-word">背面</span>
+            </div>
+          </div>
+          <div class="crop-tools">
+            <button type="button" class="crop-btn" id="pickBack">选图</button>
+            <button type="button" class="crop-btn ghost" id="clearBack">清空</button>
+          </div>
+          <input type="range" class="crop-range" id="zoomBack" min="1" max="4" step="0.01" value="1" disabled />
+          <input type="file" id="fileBack" accept="image/*" hidden />
+        </div>
+      </div>
+
+      <input type="text" class="custom-name" id="customName" maxlength="8" placeholder="给这枚硬币起个名字（可留空）" />
+
+      <div class="modal-actions">
+        <button type="button" class="modal-btn ghost" id="customCancel">取消</button>
+        <button type="button" class="modal-btn primary" id="customSave">保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 升级弹窗 -->
   <div class="modal-mask" id="updateModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
       <div class="modal-icon">🪙</div>
       <h3 id="updateTitle">发现新版本</h3>
-      <div class="modal-version"><span id="updateVer">v1.3.1</span><span id="updateDate"></span></div>
+      <div class="modal-version"><span id="updateVer">v1.4.0</span><span id="updateDate"></span></div>
       <div class="modal-changelog" id="updateChangelog"></div>
       <div class="modal-actions">
         <button type="button" class="modal-btn ghost" id="updateLater">稍后再说</button>

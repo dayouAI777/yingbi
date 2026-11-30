@@ -1,5 +1,5 @@
-/* ============ 硬币样式库（4 种真实硬币照片）============ */
-const COINS = [
+/* ============ 硬币样式库（4 种内置真实硬币照片）============ */
+const BUILTIN_COINS = [
   { id: 'cny', name: '人民币·壹元（2019版）', short: '壹元',
     front: 'coins/cny_front.png', back: 'coins/cny_back.png', theme: 'silver' },
   { id: 'usd', name: '美元·壹元', short: '美元',
@@ -10,8 +10,38 @@ const COINS = [
     front: 'coins/gbp_front.png', back: 'coins/gbp_back.png', theme: 'gold' },
 ];
 
+/* 用户自定义硬币（正反面来自相册，导出为圆形透明图存 localStorage）*/
+const CUSTOM_KEY = 'coinflip_custom_coins_v1';
+let customCoins = [];          // { id, name, short, front(dataURL), back(dataURL), custom:true }
+function allCoins() { return BUILTIN_COINS.concat(customCoins); }
+
+function loadCustomCoins() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    // 防御：过滤掉结构不完整的脏数据
+    customCoins = Array.isArray(list)
+      ? list.filter(c => c && c.id && c.front && c.back)
+      : [];
+  } catch (e) {
+    console.warn('读取自定义硬币失败', e);
+    customCoins = [];
+  }
+}
+function saveCustomCoins() {
+  try {
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(customCoins));
+    return true;
+  } catch (e) {
+    // 容量超限（QuotaExceededError）
+    console.warn('保存自定义硬币失败', e);
+    return false;
+  }
+}
+
 /* ============ 状态 ============ */
 const STORE_KEY = 'coinflip_state_v1';
+
 let state = {
   coinId: 'cny',
   rounds: 1,
@@ -32,7 +62,7 @@ function loadState() {
       // 防御：数值范围校正
       state.rounds = clamp(state.rounds, 1, 20);
       state.perRound = clamp(state.perRound, 1, 8);
-      if (!COINS.some(c => c.id === state.coinId)) state.coinId = 'cny';
+      if (!allCoins().some(c => c.id === state.coinId)) state.coinId = 'cny';
       if (!Array.isArray(state.history)) state.history = [];
       if (typeof state.scratch !== 'boolean') state.scratch = true;
     }
@@ -57,27 +87,327 @@ const el = {
   scratchCanvas: $('scratchCanvas'), scratchHint: $('scratchHint'),
 };
 
-function currentCoin() { return COINS.find(c => c.id === state.coinId) || COINS[0]; }
+function currentCoin() { return allCoins().find(c => c.id === state.coinId) || BUILTIN_COINS[0]; }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
 
 /* ============ 渲染硬币选择器 ============ */
 function renderCoinPicker() {
   el.coinList.innerHTML = '';
-  COINS.forEach(c => {
+  allCoins().forEach(c => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'coin-option' + (c.id === state.coinId ? ' active' : '');
-    btn.innerHTML = `<span class="mini"><img src="${c.front}" alt="${c.name}" /></span><span class="label">${c.short}</span>`;
-    btn.addEventListener('click', () => {
+    btn.className = 'coin-option' + (c.id === state.coinId ? ' active' : '') + (c.custom ? ' is-custom' : '');
+    btn.innerHTML = `
+      <span class="mini"><img src="${c.front}" alt="${esc(c.name)}" /></span>
+      <span class="label">${esc(c.short)}</span>
+      ${c.custom ? `<span class="coin-del" data-id="${c.id}" role="button" aria-label="删除这枚硬币">✕</span>` : ''}`;
+    btn.addEventListener('click', (ev) => {
+      // 删除角标：不切换选中
+      if (ev.target.closest('.coin-del')) {
+        ev.stopPropagation();
+        removeCustomCoin(c.id);
+        return;
+      }
       state.coinId = c.id;
       saveState();
       renderCoinPicker();
-      el.coinNameHint.textContent = `${c.name}`;
+      el.coinNameHint.textContent = c.name;
       showIdleCoins();
       beep(660, 0.05);
     });
     el.coinList.appendChild(btn);
   });
+
+  // 末尾的「新增自定义硬币」入口
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'coin-option coin-add';
+  add.id = 'addCustomBtn';
+  add.innerHTML = '<span class="mini add"><span class="plus">+</span></span><span class="label">自定义</span>';
+  add.addEventListener('click', openCustomModal);
+  el.coinList.appendChild(add);
+
+  // 列表重建后滚动位置会归零，把当前选中的硬币滚到可见区域
+  const active = el.coinList.querySelector('.coin-option.active');
+  if (active) {
+    try {
+      active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    } catch (err) {
+      el.coinList.scrollLeft = active.offsetLeft - el.coinList.clientWidth / 2 + active.offsetWidth / 2;
+    }
+  }
+
   el.coinNameHint.textContent = currentCoin().name;
+}
+
+
+/* ============ 自定义硬币：上传 / 取景 / 缩放 / 导出 ============ */
+const SIDE_IDS = {
+  front: { box: 'cropFront', img: 'cropFrontImg', empty: 'cropFrontEmpty',
+           range: 'zoomFront', file: 'fileFront', pick: 'pickFront', clear: 'clearFront' },
+  back:  { box: 'cropBack',  img: 'cropBackImg',  empty: 'cropBackEmpty',
+           range: 'zoomBack',  file: 'fileBack',  pick: 'pickBack',  clear: 'clearBack' },
+};
+const cropState = {
+  front: { imgEl: null, img: null, nw: 0, nh: 0, base: 1, zoom: 1, tx: 0, ty: 0, drag: null },
+  back:  { imgEl: null, img: null, nw: 0, nh: 0, base: 1, zoom: 1, tx: 0, ty: 0, drag: null },
+};
+const CROP_OUT_SIZE = 360;   // 导出尺寸，和内置硬币图一致
+
+function setupCropper(side) {
+  const ids = SIDE_IDS[side];
+  const S = cropState[side];
+  const box = $(ids.box);
+  S.imgEl = $(ids.img);
+  S.emptyEl = $(ids.empty);
+  S.rangeEl = $(ids.range);
+  S.boxEl = box;
+  S.imgEl.draggable = false;
+
+  // 拖动取景（图片本身 pointer-events:none，事件统一在圆框上处理）
+  box.addEventListener('pointerdown', (e) => {
+    if (!S.img) return;
+    S.drag = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty };
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!S.drag) return;
+    e.preventDefault();
+    S.tx = S.drag.tx + (e.clientX - S.drag.x);
+    S.ty = S.drag.ty + (e.clientY - S.drag.y);
+    layoutCropper(side);
+  });
+  const stop = () => { S.drag = null; };
+  box.addEventListener('pointerup', stop);
+  box.addEventListener('pointercancel', stop);
+  box.addEventListener('pointerleave', stop);
+
+  S.rangeEl.addEventListener('input', () => {
+    if (!S.img) return;
+    S.zoom = parseFloat(S.rangeEl.value) || 1;
+    layoutCropper(side);
+  });
+
+  $(ids.pick).addEventListener('click', () => $(ids.file).click());
+  $(ids.clear).addEventListener('click', () => clearCropper(side));
+
+  $(ids.file).addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';            // 清空以便重复选择同一张
+    if (!file) return;
+    readImageFile(file, (dataUrl) => setCropperImage(side, dataUrl));
+  });
+}
+
+/* 按「填满圆框」的基准摆放图片，并限制在框内不留白 */
+function layoutCropper(side) {
+  const S = cropState[side];
+  if (!S.img) return;
+  const C = S.boxEl.clientWidth || 118;
+  const dw = S.nw * S.base * S.zoom;
+  const dh = S.nh * S.base * S.zoom;
+  const maxX = Math.max(0, (dw - C) / 2);
+  const maxY = Math.max(0, (dh - C) / 2);
+  S.tx = Math.min(maxX, Math.max(-maxX, S.tx));
+  S.ty = Math.min(maxY, Math.max(-maxY, S.ty));
+  S.imgEl.style.width = dw + 'px';
+  S.imgEl.style.height = dh + 'px';
+  S.imgEl.style.left = (C / 2 - dw / 2 + S.tx) + 'px';
+  S.imgEl.style.top = (C / 2 - dh / 2 + S.ty) + 'px';
+}
+
+function setCropperImage(side, dataUrl) {
+  const S = cropState[side];
+  const ids = SIDE_IDS[side];
+  const im = new Image();
+  im.onload = () => {
+    S.img = im;
+    S.nw = im.naturalWidth || 1;
+    S.nh = im.naturalHeight || 1;
+    const C = S.boxEl.clientWidth || 118;
+    // cover：保证图片至少铺满整个圆框
+    S.base = Math.max(C / S.nw, C / S.nh);
+    S.zoom = 1; S.tx = 0; S.ty = 0;
+    S.rangeEl.value = 1;
+    S.rangeEl.disabled = false;
+    S.imgEl.src = dataUrl;
+    S.imgEl.hidden = false;
+    S.emptyEl.hidden = true;
+    layoutCropper(side);
+  };
+  im.onerror = () => toast('这张图片读不出来，换一张试试');
+  im.src = dataUrl;
+}
+
+function clearCropper(side) {
+  const S = cropState[side];
+  const ids = SIDE_IDS[side];
+  S.img = null; S.nw = 0; S.nh = 0;
+  S.zoom = 1; S.tx = 0; S.ty = 0; S.drag = null;
+  if (S.imgEl) { S.imgEl.hidden = true; S.imgEl.removeAttribute('src'); S.imgEl.style.cssText = ''; }
+  if (S.emptyEl) S.emptyEl.hidden = false;
+  if (S.rangeEl) { S.rangeEl.value = 1; S.rangeEl.disabled = true; }
+}
+
+/* 读取用户选择的图片；超大图先等比压缩，避免手机内存吃紧 */
+function readImageFile(file, cb) {
+  if (!file || !/^image\//.test(file.type || '')) { toast('请选择图片文件'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const raw = String(reader.result);
+    const im = new Image();
+    im.onload = () => {
+      const MAX = 1600;
+      const m = Math.max(im.naturalWidth, im.naturalHeight);
+      if (m <= MAX) { cb(raw); return; }
+      const r = MAX / m;
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * r);
+      c.height = Math.round(im.naturalHeight * r);
+      const ctx = c.getContext('2d');
+      ctx.drawImage(im, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.92));
+    };
+    im.onerror = () => cb(raw);
+    im.src = raw;
+  };
+  reader.onerror = () => toast('读取图片失败，请重试');
+  reader.readAsDataURL(file);
+}
+
+/* 用与预览完全相同的变换，导出圆形透明图 */
+function exportCropper(side, size) {
+  const S = cropState[side];
+  if (!S.img) return null;
+  const C = S.boxEl.clientWidth || 118;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const f = size / C;
+  const dw = S.nw * S.base * S.zoom * f;
+  const dh = S.nh * S.base * S.zoom * f;
+  // 二次裁剪成圆形，和内置硬币图保持一致
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(S.img, size / 2 - dw / 2 + S.tx * f, size / 2 - dh / 2 + S.ty * f, dw, dh);
+  ctx.restore();
+  // WebP 体积小且支持透明；不支持时退回 PNG
+  let url = canvas.toDataURL('image/webp', 0.92);
+  if (url.indexOf('data:image/webp') !== 0) url = canvas.toDataURL('image/png');
+  return url;
+}
+
+/* ============ 自定义硬币弹窗 ============ */
+let customInited = false;
+function openCustomModal() {
+  if (!customInited) {
+    setupCropper('front');
+    setupCropper('back');
+    $('customCancel').addEventListener('click', closeCustomModal);
+    $('customSave').addEventListener('click', saveCustomCoin);
+    customInited = true;
+  }
+  clearCropper('front');
+  clearCropper('back');
+  $('customName').value = '';
+  $('customModal').hidden = false;
+  beep(600, 0.05);
+}
+function closeCustomModal() {
+  $('customModal').hidden = true;
+  clearCropper('front');
+  clearCropper('back');
+}
+
+function saveCustomCoin() {
+  if (!cropState.front.img || !cropState.back.img) {
+    toast('正面和背面都要上传一张照片');
+    return;
+  }
+  const front = exportCropper('front', CROP_OUT_SIZE);
+  const back = exportCropper('back', CROP_OUT_SIZE);
+  if (!front || !back) { toast('图片处理失败，请重新选图'); return; }
+
+  const typed = ($('customName').value || '').trim().slice(0, 8);
+  const name = typed || ('自定义硬币 ' + (customCoins.length + 1));
+  const id = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  const coin = {
+    id, name,
+    short: name.length > 4 ? name.slice(0, 4) : name,
+    front, back, custom: true,
+  };
+  customCoins.push(coin);
+  if (!saveCustomCoins()) {
+    customCoins.pop();
+    toast('保存失败：存储空间不足，请先删掉一些自定义硬币');
+    return;
+  }
+  state.coinId = id;
+  saveState();
+  closeCustomModal();
+  renderCoinPicker();
+  showIdleCoins();
+  beep(880, 0.08);
+  setTimeout(() => beep(1180, 0.1), 90);
+  toast('已保存，可以抛这枚硬币了');
+}
+
+/* 删除自定义硬币：二次点击确认。
+   不用 window.confirm —— 它依赖 WebView 的系统对话框，个别 ROM 上不弹会导致"点了没反应"。 */
+let pendingDeleteId = null;
+let pendingDeleteTimer = null;
+
+function removeCustomCoin(id) {
+  const coin = customCoins.find(c => c.id === id);
+  if (!coin) return;
+
+  if (pendingDeleteId !== id) {
+    // 第一次点击：进入待确认状态
+    pendingDeleteId = id;
+    clearTimeout(pendingDeleteTimer);
+    pendingDeleteTimer = setTimeout(() => {
+      pendingDeleteId = null;
+      renderCoinPicker();
+    }, 3000);
+    const badge = el.coinList.querySelector('.coin-del[data-id="' + id + '"]');
+    if (badge) badge.classList.add('pending');
+    toast('再点一次 ✕ 删除「' + coin.name + '」');
+    beep(360, 0.07, 'sawtooth', 0.06);
+    return;
+  }
+
+  // 第二次点击：真正删除
+  clearTimeout(pendingDeleteTimer);
+  pendingDeleteId = null;
+  customCoins = customCoins.filter(c => c.id !== id);
+  saveCustomCoins();
+  if (state.coinId === id) state.coinId = 'cny';
+  saveState();
+  renderCoinPicker();
+  showIdleCoins();
+  beep(240, 0.1, 'sine', 0.08);
+  toast('已删除自定义硬币');
+}
+
+/* 轻提示 */
+let toastTimer = null;
+function toast(msg) {
+  let t = document.getElementById('appToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'appToast';
+    t.className = 'app-toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
 /* ============ 构造单枚硬币 DOM ============ */
@@ -450,6 +780,7 @@ el.scratchToggle.addEventListener('click', () => {
 
 /* ============ 初始化 ============ */
 function init() {
+  loadCustomCoins();   // 必须先于 loadState：要校验上次选中的硬币是否还存在
   loadState();
   renderCoinPicker();
   renderStats();

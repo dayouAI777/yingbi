@@ -13,7 +13,7 @@
   'use strict';
 
   // 本地版本（升级时同步修改这里 + version.json）
-  const LOCAL_VERSION = { code: 5, name: '1.3.1' };
+  const LOCAL_VERSION = { code: 6, name: '1.4.0' };
 
   const REMOTE_SOURCES = [
     'https://fastly.jsdelivr.net/gh/dayouAI777/yingbi/version.json',
@@ -103,6 +103,13 @@
 
   function closeModal() { if (ui.modal) ui.modal.hidden = true; }
 
+  // 优先用页面内轻提示：安卓 WebView 的系统 alert 在个别 ROM 上不弹，
+  // 会让"检查更新"看起来毫无反应（表现为"更新按钮不好使"）。
+  function notify(msg) {
+    if (typeof window.toast === 'function') { window.toast(msg); return; }
+    try { alert(msg); } catch (e) {}
+  }
+
   async function checkUpdate(manual = false) {
     if (ui.updateBtn) {
       ui.updateBtn.classList.add('spinning');
@@ -116,12 +123,12 @@
 
     // 远程全部失败：明确说连不上，绝不谎称"已是最新"
     if (!anyRemoteOk || !data) {
-      if (manual) alert('无法连接更新服务器，请检查网络后重试。\n当前版本 v' + LOCAL_VERSION.name);
+      if (manual) notify('无法连接更新服务器，请检查网络后重试（当前 v' + LOCAL_VERSION.name + '）');
       return;
     }
 
     if (!isNewer(data)) {
-      if (manual) alert('已是最新版本 v' + LOCAL_VERSION.name);
+      if (manual) notify('已是最新版本 v' + LOCAL_VERSION.name);
       return;
     }
 
